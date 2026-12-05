@@ -1,0 +1,73 @@
+# docker compose up --build
+#   Dashboard  http://localhost:8501
+#   API docs   http://localhost:8000/docs
+#   MLflow     http://localhost:5000
+# The first start generates the synthetic dataset and runs detection (about 5-8 minutes).
+
+x-app: &app
+  build: .
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DATABASE_URL: postgresql+psycopg2://licenseguard:licenseguard@db:5432/licenseguard
+    MLFLOW_TRACKING_URI: sqlite:////app/data/mlflow.db
+  volumes:
+    - appdata:/app/data
+
+services:
+  db:
+    image: timescale/timescaledb:2.17.2-pg16
+    environment:
+      POSTGRES_USER: licenseguard
+      POSTGRES_PASSWORD: licenseguard
+      POSTGRES_DB: licenseguard
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U licenseguard -d licenseguard"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  init:
+    <<: *app
+    command: ["python", "-m", "licenseguard.cli", "bootstrap", "--accounts", "500"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *app
+    command: ["uvicorn", "licenseguard.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  dashboard:
+    <<: *app
+    command: ["streamlit", "run", "dashboard/app.py", "--server.port", "8501", "--server.address", "0.0.0.0"]
+    ports:
+      - "8501:8501"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  mlflow:
+    <<: *app
+    command: ["mlflow", "ui", "--backend-store-uri", "sqlite:////app/data/mlflow.db", "--host", "0.0.0.0",
+              "--port", "5000"]
+    ports:
+      - "5000:5000"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  appdata:
