@@ -1,0 +1,28 @@
+# Core data and ML
+numpy>=1.26
+pandas>=2.1
+scikit-learn>=1.4
+pyod>=2.0
+lightgbm>=4.3
+shap>=0.45
+networkx>=3.2
+python-louvain>=0.16
+faker>=24.0
+
+# API and storage
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.6
+sqlalchemy>=2.0
+psycopg2-binary>=2.9
+
+# Dashboard
+streamlit>=1.35
+plotly>=5.20
+
+# Experiment tracking
+mlflow>=2.14
+
+# Tests
+pytest>=8.0
+httpx>=0.27
